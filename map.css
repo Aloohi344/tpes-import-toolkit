@@ -127,6 +127,7 @@ html[data-theme="dark"] .map-chips .chip.on { background: #ff6232; color: #fff; 
   position: absolute;
   inset: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--water);
   touch-action: none;
   cursor: grab;
