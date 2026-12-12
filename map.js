@@ -775,7 +775,11 @@
         moved: false, pin: e.target.closest(".pin"), dist: 0
       };
       hidePop();
+      try { vp.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
     });
+    vp.addEventListener("touchmove", e => {
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
     vp.addEventListener("pointermove", e => {
       if (!pointers.has(e.pointerId) || !gesture) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
