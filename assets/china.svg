@@ -110,6 +110,7 @@
 <g id="pin-anchors">
 <circle data-pin="foshan" data-prov="广东" data-label="Фошань" cx="708.42" cy="714.82" r="0"/>
 <circle data-pin="shuitou" data-prov="福建" data-label="Шуйтоу" cx="811.68" cy="664.81" r="0"/>
+<circle data-pin="jiaohe" data-prov="吉林" data-label="Цзилинь" cx="886.19" cy="213.61" r="0"/>
 <circle data-pin="linyi" data-prov="山东" data-label="Линьи" cx="778.97" cy="434.36" r="0"/>
 <circle data-pin="chaozhou" data-prov="广东" data-label="Чаочжоу" cx="778.25" cy="692.84" r="0"/>
 <circle data-pin="ganzhou" data-prov="江西" data-label="Ганьчжоу" cx="736.22" cy="652.73" r="0"/>
