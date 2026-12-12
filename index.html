@@ -414,20 +414,20 @@ a { color: var(--tg-theme-link-color); }
   <main id="main">
     <section class="view on" id="view-map">
       <div class="map-app">
-        <div class="map-tools">
-          <div class="map-search-wrap">
-            <label class="sr" for="map-q">Поиск кластера</label>
-            <input id="map-q" class="map-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Плитка, Фошань, 义乌, ЧПУ">
-            <button type="button" class="map-clear hidden" id="map-clear" aria-label="Очистить поиск">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-            </button>
-          </div>
-          <div class="map-chips" id="map-chips" role="toolbar" aria-label="Категории"></div>
-        </div>
         <div class="map-body">
           <div class="map-stage">
             <div class="map-viewport" id="map-viewport">
               <div class="map-world" id="map-world"></div>
+            </div>
+            <div class="map-tools">
+              <div class="map-search-wrap">
+                <label class="sr" for="map-q">Поиск кластера</label>
+                <input id="map-q" class="map-search" type="text" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Плитка, Фошань, 义乌, ЧПУ">
+                <button type="button" class="map-clear hidden" id="map-clear" aria-label="Очистить поиск">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                </button>
+              </div>
+              <div class="map-chips" id="map-chips" role="toolbar" aria-label="Категории"></div>
             </div>
             <div class="map-zoom" id="map-zoom">
               <button type="button" data-z="in" aria-label="Приблизить">+</button>
@@ -438,15 +438,11 @@ a { color: var(--tg-theme-link-color); }
             </div>
             <div class="pin-pop" id="pin-pop" hidden></div>
             <p class="map-status" id="map-status">Собираем карту…</p>
+            <aside class="map-dock" id="map-panel" aria-label="Карточки кластеров">
+              <div class="card-rail" id="card-rail"></div>
+            </aside>
+            <div class="detail-sheet" id="detail-sheet" hidden></div>
           </div>
-          <aside class="map-panel" id="map-panel" aria-label="Карточка кластера">
-            <button type="button" class="sheet-head" id="sheet-head" aria-expanded="false">
-              <span class="sheet-grip" aria-hidden="true"></span>
-              <span class="sheet-title" id="sheet-title">Кластеры Китая</span>
-              <svg class="sheet-chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 14l6-6 6 6"/></svg>
-            </button>
-            <div class="panel-scroll" id="panel-body"></div>
-          </aside>
         </div>
       </div>
     </section>

@@ -390,6 +390,7 @@
     if (!world) return;
     world.style.transform = "translate(" + cam.x + "px," + cam.y + "px) scale(" + cam.k + ")";
     world.style.setProperty("--map-k", String(cam.k));
+    requestAnimationFrame(layoutPills);
   }
   function clampCam() {
     const vp = document.getElementById("map-viewport");
@@ -403,22 +404,26 @@
     if (cam.y + h < m) cam.y = m - h;
   }
   function obstruction() {
-    if (desktop()) return 0;
     const panel = document.getElementById("map-panel");
     return panel ? panel.offsetHeight : 0;
+  }
+  function topChrome() {
+    const tools = document.querySelector(".map-tools");
+    return tools ? tools.offsetHeight + 8 : 0;
   }
   function fitBox(x0, y0, x1, y1, animate) {
     const vp = document.getElementById("map-viewport");
     const r = vp.getBoundingClientRect();
-    const cut = Math.min(obstruction(), r.height * 0.8);
+    const top = topChrome();
+    const cut = Math.min(obstruction(), r.height * 0.45);
     const vw = r.width;
-    const vh = Math.max(140, r.height - cut);
+    const vh = Math.max(140, r.height - cut - top);
     if (vw < 20 || vh < 20) return;
     const pad = 28;
     const k = Math.min((vw - pad * 2) / Math.max(1, x1 - x0), (vh - pad * 2) / Math.max(1, y1 - y0));
     cam.k = Math.max(0.25, Math.min(8, k));
     cam.x = (vw - (x1 - x0) * cam.k) / 2 - x0 * cam.k;
-    cam.y = (vh - (y1 - y0) * cam.k) / 2 - y0 * cam.k;
+    cam.y = top + (vh - (y1 - y0) * cam.k) / 2 - y0 * cam.k;
     clampCam();
     applyCam(animate);
   }
@@ -483,7 +488,7 @@
       btn.style.left = node.getAttribute("cx") + "px";
       btn.style.top = node.getAttribute("cy") + "px";
       btn.setAttribute("aria-label", cluster.cityRu + ", " + cluster.provRu);
-      btn.innerHTML = '<span class="pin-dot"></span><span class="pin-label">' + esc(node.getAttribute("data-label") || cluster.cityRu) + "</span>";
+      btn.innerHTML = '<span class="pin-pill">' + esc(node.getAttribute("data-label") || cluster.cityRu) + '</span><span class="pin-tail"></span>';
       layer.appendChild(btn);
     });
     world.appendChild(layer);
@@ -502,6 +507,24 @@
     document.querySelectorAll(".prov").forEach(g => {
       g.classList.toggle("is-on", !!(selected && g.dataset.name === selected.prov));
     });
+    requestAnimationFrame(layoutPills);
+  }
+  function layoutPills() {
+    const pins = [...document.querySelectorAll(".pin:not(.is-dim)")];
+    pins.forEach(p => p.classList.remove("is-hidden"));
+    const placed = [];
+    pins.sort((a, b) => (a.classList.contains("is-on") ? -1 : 1) - (b.classList.contains("is-on") ? -1 : 1));
+    pins.forEach(p => {
+      if (p.classList.contains("is-on")) { placed.push(p); return; }
+      const r = p.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.bottom;
+      const crowded = placed.some(q => {
+        const s = q.getBoundingClientRect();
+        return Math.abs(cx - (s.left + s.width / 2)) < 58 && Math.abs(cy - s.bottom) < 26;
+      });
+      if (crowded) p.classList.add("is-hidden");
+      else placed.push(p);
+    });
   }
 
   function nearby(cluster) {
@@ -513,22 +536,42 @@
       .slice(0, 4);
   }
 
+  function markChar(c) {
+    const zh = String(c.cityZh || "").trim();
+    return zh.charAt(0) || String(c.cityRu || "?").charAt(0);
+  }
+  function shortMeta(c) {
+    const line = c.line || "";
+    const text = c.provRu + " · " + line;
+    return text.length > 52 ? text.slice(0, 50) + "…" : text;
+  }
   function renderBody() {
-    const body = document.getElementById("panel-body");
-    const title = document.getElementById("sheet-title");
+    const rail = document.getElementById("card-rail");
+    const sheet = document.getElementById("detail-sheet");
     const list = visibleClusters();
-    const q = norm(document.getElementById("map-q").value);
-    const panel = document.getElementById("map-panel");
-    panel.classList.toggle("is-list", mode === "list");
-    panel.classList.toggle("is-detail", mode === "detail");
-    const head = document.getElementById("sheet-head");
-    head.setAttribute("aria-expanded", mode !== "peek" ? "true" : "false");
-
+    sheet.hidden = mode !== "detail" || !selected;
+    if (!list.length) {
+      rail.innerHTML = '<p class="rail-empty">Ничего не нашли. Попробуйте «плитка», «Нинбо» или «ЧПУ».</p>';
+    } else {
+      rail.innerHTML = list.map(c =>
+        '<button type="button" class="place-card' + (selected && selected.id === c.id ? " is-on" : "") + '" data-go="' + c.id + '">' +
+          '<span class="place-mark">' + esc(markChar(c)) + "</span>" +
+          '<span><span class="place-name">' + esc(c.cityRu) + "</span>" +
+          '<span class="place-meta">' + esc(shortMeta(c)) + "</span></span>" +
+        "</button>"
+      ).join("");
+      rail.querySelectorAll("[data-go]").forEach(b => {
+        b.onclick = () => {
+          if (selected && selected.id === b.dataset.go && mode !== "detail") openDetail();
+          else selectCluster(b.dataset.go, true);
+        };
+      });
+    }
     if (mode === "detail" && selected) {
-      title.textContent = selected.cityRu;
       const near = nearby(selected);
       const cats = selected.cats.map(id => CAT_LABEL[id]).join(" · ");
-      body.innerHTML =
+      sheet.innerHTML =
+        '<button type="button" class="detail-close" id="map-back">К карте</button>' +
         '<article class="cluster">' +
           "<h2>" + esc(selected.cityRu) + ' <span class="zh">· ' + esc(selected.cityZh) + "</span></h2>" +
           '<p class="where">' + esc(selected.provRu) + " · " + esc(selected.provZh) + " · " + esc(cats) + "</p>" +
@@ -536,46 +579,38 @@
           "<h3>Рынки и выставки</h3><p>" + esc(selected.markets) + "</p>" +
           "<h3>Порт и коридор в Россию</h3><p>" + esc(selected.port) + "</p>" +
           "<h3>Совет ТПЭС</h3><p>" + esc(selected.tip) + "</p>" +
-          (near.length ? '<p class="near"><span>Рядом на карте</span>' + near.map(x => '<button type="button" data-go="' + x.c.id + '">' + esc(x.c.cityRu) + "</button>").join("") + "</p>" : "") +
+          (near.length ? '<p class="near"><span>Рядом</span>' + near.map(x => '<button type="button" data-go="' + x.c.id + '">' + esc(x.c.cityRu) + "</button>").join("") + "</p>" : "") +
           '<button type="button" class="cta" id="map-calc">Рассчитать доставку из этого кластера</button>' +
           '<a class="quiet-link" href="https://t.me/tplserv" target="_blank" rel="noopener">Написать в @tplserv</a>' +
-          '<button type="button" class="text-back" id="map-back">Все кластеры</button>' +
         "</article>";
-      body.scrollTop = 0;
+      sheet.scrollTop = 0;
       document.getElementById("map-calc").onclick = () => toCalc(selected);
-      document.getElementById("map-back").onclick = showList;
-      body.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => selectCluster(b.dataset.go, true); });
-      return;
+      document.getElementById("map-back").onclick = () => setMode("rail");
+      sheet.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => selectCluster(b.dataset.go, true); });
     }
-
-    title.textContent = q || cat ? ("Нашли " + list.length) : "Кластеры Китая";
-    if (!list.length) {
-      body.innerHTML = '<p class="map-empty">Ничего не нашли. Попробуйте «плитка», «Нинбо» или «ЧПУ».</p>';
-      return;
+    if (selected) {
+      const card = rail.querySelector('[data-go="' + selected.id + '"]');
+      if (card) {
+        const left = card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2;
+        rail.scrollTo({ left: Math.max(0, left) });
+      }
     }
-    const intro = (!q && !cat)
-      ? '<p class="map-lead">Промышленные районы, из которых ТПЭС возит товар в Россию. Точка на карте или слово в поиске.</p>'
-      : "";
-    body.innerHTML = intro + '<div class="hit-list">' + list.map(c =>
-      '<button type="button" class="hit" data-go="' + c.id + '">' +
-        '<span class="hit-title">' + esc(c.cityRu) + ' <span class="zh">' + esc(c.cityZh) + "</span></span>" +
-        '<span class="hit-sub">' + esc(c.provRu) + " — " + esc(c.line) + "</span>" +
-      "</button>"
-    ).join("") + "</div>" +
-      '<p class="map-foot">ООО «Трипиэль Сервис» · <a href="https://t.me/tplserv" target="_blank" rel="noopener">@tplserv</a> · <a href="tel:+79146967715">+7 914 696-77-15</a></p>';
-    body.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => selectCluster(b.dataset.go, true); });
   }
 
   function setMode(next) {
-    mode = desktop() && next === "peek" ? "list" : next;
+    mode = next === "peek" ? "rail" : next;
     renderBody();
   }
   function showList() {
     selected = null;
     hidePop();
     applyFilterStyles();
-    setMode(desktop() ? "list" : "list");
+    setMode("rail");
     setHash();
+  }
+  function openDetail() {
+    if (!selected) return;
+    setMode("detail");
   }
   function selectCluster(id, focus) {
     const cluster = BY_ID[id] || clusterOfPin(id);
@@ -583,7 +618,7 @@
     selected = cluster;
     hidePop();
     applyFilterStyles();
-    setMode("detail");
+    setMode(mode === "detail" ? "detail" : "rail");
     setHash();
     if (focus) {
       const pinId = id !== cluster.id ? id : cluster.id;
@@ -621,7 +656,7 @@
     const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
     return [...document.querySelectorAll(".pin:not(.is-dim)")].filter(p => {
       const b = p.getBoundingClientRect();
-      return Math.hypot(b.left + b.width / 2 - ax, b.top + b.height / 2 - ay) < 36;
+      return Math.hypot(b.left + b.width / 2 - ax, b.bottom - ay) < 72;
     });
   }
   function showPop(pins, clientX, clientY) {
@@ -646,20 +681,19 @@
   function refresh() {
     document.getElementById("map-clear").classList.toggle("hidden", !document.getElementById("map-q").value);
     const list = visibleClusters();
-    if (selected && list.indexOf(selected) === -1) selected = null;
+    if (selected && list.indexOf(selected) === -1) {
+      selected = null;
+      mode = "rail";
+    }
     applyFilterStyles();
-    if (selected) setMode("detail");
-    else if (norm(document.getElementById("map-q").value) || cat) setMode(desktop() ? "list" : "list");
-    else setMode(desktop() ? "list" : (mode === "detail" ? "peek" : mode));
-    if (!selected && (norm(document.getElementById("map-q").value) || cat) && mode === "peek") setMode("list");
-    else renderBody();
+    renderBody();
   }
 
   function bindViewport() {
     const vp = document.getElementById("map-viewport");
     vp.addEventListener("pointerdown", e => {
       if (e.button != null && e.button !== 0) return;
-      if (e.target.closest(".map-zoom") || e.target.closest(".pin-pop")) return;
+      if (e.target.closest(".map-zoom, .pin-pop, .map-dock, .map-tools, .detail-sheet")) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       gesture = {
         x: e.clientX, y: e.clientY, camx: cam.x, camy: cam.y,
@@ -739,7 +773,7 @@
       })
       .catch(() => {
         status.hidden = false;
-        status.textContent = "Карта не загрузилась. Список кластеров ниже работает без неё.";
+        status.textContent = "Карта не загрузилась. Карточки кластеров внизу работают без неё.";
       });
   }
 
@@ -761,30 +795,22 @@
 
   window.initClusterMap = function (bridge) {
     api = bridge;
-    mode = desktop() ? "list" : "peek";
+    mode = "rail";
     renderChips();
     renderBody();
     bindViewport();
     const input = document.getElementById("map-q");
     input.addEventListener("input", refresh);
     document.getElementById("map-clear").onclick = () => { input.value = ""; refresh(); input.focus(); };
-    document.getElementById("sheet-head").onclick = () => {
-      if (desktop()) {
-        if (mode === "detail") showList();
-        return;
-      }
-      if (mode === "peek") setMode("list");
-      else if (mode === "detail") showList();
-      else setMode("peek");
-    };
     const originX = document.getElementById("calc-origin-x");
     if (originX) originX.onclick = () => document.getElementById("calc-origin").classList.add("hidden");
-    desktopQ.addEventListener("change", () => setMode(selected ? "detail" : (desktop() ? "list" : "peek")));
-    window.addEventListener("resize", () => { if (!userMoved) fitPins(false); });
+    desktopQ.addEventListener("change", () => renderBody());
+    window.addEventListener("resize", () => { if (!userMoved) fitPins(false); else layoutPills(); });
     document.addEventListener("keydown", e => {
       if (e.key === "Escape") {
         hidePop();
-        if (selected) showList();
+        if (mode === "detail") setMode("rail");
+        else if (selected) showList();
       }
     });
     loadMap();
