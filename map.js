@@ -571,7 +571,7 @@
       const near = nearby(selected);
       const cats = selected.cats.map(id => CAT_LABEL[id]).join(" · ");
       sheet.innerHTML =
-        '<button type="button" class="detail-close" id="map-back">К карте</button>' +
+        '<button type="button" class="sheet-grab" id="map-back" aria-label="Свернуть"><i></i>Свернуть</button>' +
         '<article class="cluster">' +
           "<h2>" + esc(selected.cityRu) + ' <span class="zh">· ' + esc(selected.cityZh) + "</span></h2>" +
           '<p class="where">' + esc(selected.provRu) + " · " + esc(selected.provZh) + " · " + esc(cats) + "</p>" +
@@ -585,7 +585,7 @@
         "</article>";
       sheet.scrollTop = 0;
       document.getElementById("map-calc").onclick = () => toCalc(selected);
-      document.getElementById("map-back").onclick = () => setMode("rail");
+      bindSheetDrag(sheet);
       sheet.querySelectorAll("[data-go]").forEach(b => { b.onclick = () => selectCluster(b.dataset.go, true); });
     }
     if (selected) {
@@ -608,6 +608,81 @@
     setMode("rail");
     setHash();
   }
+  function bindSheetDrag(sheet) {
+    const grab = sheet.querySelector(".sheet-grab");
+    if (!grab) return;
+    grab.addEventListener("click", () => {
+      if (grab.dataset.skipClick) { delete grab.dataset.skipClick; return; }
+      setMode("rail");
+    });
+    if (sheet.dataset.dragBound) return;
+    sheet.dataset.dragBound = "1";
+
+    let startY = 0;
+    let startScroll = 0;
+    let tracking = false;
+    let moved = false;
+    let pointerId = null;
+    let fromPointer = false;
+
+    function apply(dy) {
+      const shift = Math.max(0, dy);
+      if (shift > 8) moved = true;
+      sheet.classList.toggle("is-dragging", shift > 8);
+      sheet.style.transform = shift ? "translateY(" + shift + "px)" : "";
+    }
+    function finish() {
+      if (!tracking) return;
+      tracking = false;
+      fromPointer = false;
+      const match = /translateY\(([-\d.]+)px\)/.exec(sheet.style.transform || "");
+      const dy = match ? parseFloat(match[1]) : 0;
+      const didMove = moved;
+      moved = false;
+      sheet.classList.remove("is-dragging");
+      sheet.style.transform = "";
+      const current = sheet.querySelector(".sheet-grab");
+      if (didMove && current) current.dataset.skipClick = "1";
+      if (didMove && dy > 72) setMode("rail");
+    }
+
+    sheet.addEventListener("pointerdown", e => {
+      const handle = e.target.closest(".sheet-grab");
+      if (!handle || e.pointerType === "touch" || (e.button != null && e.button !== 0)) return;
+      tracking = true;
+      fromPointer = true;
+      moved = false;
+      startY = e.clientY;
+      pointerId = e.pointerId;
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
+    });
+    sheet.addEventListener("pointermove", e => {
+      if (!fromPointer || !tracking || e.pointerId !== pointerId) return;
+      apply(e.clientY - startY);
+    });
+    sheet.addEventListener("pointerup", e => { if (fromPointer && e.pointerId === pointerId) finish(); });
+    sheet.addEventListener("pointercancel", e => { if (fromPointer && e.pointerId === pointerId) finish(); });
+
+    sheet.addEventListener("touchstart", e => {
+      if (fromPointer) return;
+      tracking = true;
+      moved = false;
+      startY = e.touches[0].clientY;
+      startScroll = sheet.scrollTop;
+    }, { passive: true });
+    sheet.addEventListener("touchmove", e => {
+      if (!tracking || fromPointer) return;
+      const dy = e.touches[0].clientY - startY;
+      const onGrab = !!e.target.closest(".sheet-grab");
+      if (dy <= 0) return;
+      if (!onGrab && startScroll > 0) return;
+      apply(dy);
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    sheet.addEventListener("touchend", () => { if (!fromPointer) finish(); });
+    sheet.addEventListener("touchcancel", () => { if (!fromPointer) finish(); });
+  }
+
   function openDetail() {
     if (!selected) return;
     setMode("detail");
