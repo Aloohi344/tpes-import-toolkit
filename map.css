@@ -321,15 +321,22 @@ html[data-theme="dark"] .prov.is-on path { fill: #5a2e24; }
   font-weight: 650;
 }
 .place-card.is-on .place-mark { background: #ff6232; }
+.place-card > span { min-width: 0; }
 .place-name {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
 .place-meta {
-  display: block;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
   margin-top: 4px;
   font-size: 13px;
   line-height: 1.3;
