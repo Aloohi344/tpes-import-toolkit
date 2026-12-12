@@ -387,7 +387,13 @@
     const q = norm(document.getElementById("map-q").value);
     if (!q) return true;
     const blob = hay(c);
-    return q.split(" ").every(token => token && blob.indexOf(token) !== -1);
+    return q.split(" ").every(token => token && wordHit(blob, token));
+  }
+  function wordHit(blob, token) {
+    if (!/[a-zа-я]/i.test(token)) return blob.indexOf(token) !== -1;
+    const words = blob.split(/[^a-zа-я0-9]+/i);
+    if (token.length < 3) return words.some(w => w === token);
+    return words.some(w => w === token || w.startsWith(token));
   }
 
   function visibleClusters() { return CLUSTERS.filter(matches); }
@@ -440,8 +446,7 @@
     clampCam();
     applyCam(animate);
   }
-  function fitPins(animate) {
-    const nodes = document.querySelectorAll("#pin-anchors circle");
+  function fitAnchors(nodes, animate) {
     if (!nodes.length) {
       fitBox(0, 0, worldW, worldH, animate);
       return;
@@ -456,6 +461,17 @@
     const py = (y1 - y0) * 0.16 + 28;
     fitBox(x0 - px, y0 - py, x1 + px, y1 + py, animate);
     userMoved = false;
+  }
+  function fitPins(animate) {
+    fitAnchors([...document.querySelectorAll("#pin-anchors circle")], animate);
+  }
+  function fitVisible(animate) {
+    const allow = new Set(visibleClusters().map(c => c.id));
+    const nodes = [...document.querySelectorAll("#pin-anchors circle")].filter(a => {
+      const cluster = clusterOfPin(a.getAttribute("data-pin"));
+      return cluster && allow.has(cluster.id);
+    });
+    fitAnchors(nodes, animate);
   }
   function zoomAt(clientX, clientY, factor, animate) {
     const vp = document.getElementById("map-viewport");
@@ -607,6 +623,8 @@
         const left = card.offsetLeft - (rail.clientWidth - card.offsetWidth) / 2;
         rail.scrollTo({ left: Math.max(0, left) });
       }
+    } else {
+      rail.scrollTo({ left: 0 });
     }
   }
 
@@ -775,6 +793,11 @@
     }
     applyFilterStyles();
     renderBody();
+    const filtering = cat || norm(document.getElementById("map-q").value);
+    if (document.querySelector("#pin-anchors circle")) {
+      if (filtering) fitVisible(true);
+      else fitPins(false);
+    }
   }
 
   function bindViewport() {
@@ -839,7 +862,7 @@
 
   function loadMap() {
     const status = document.getElementById("map-status");
-    return fetch("assets/china.svg")
+    return fetch("assets/china.svg?v=20261212c")
       .then(r => { if (!r.ok) throw new Error("map"); return r.text(); })
       .then(svg => {
         const world = document.getElementById("map-world");
